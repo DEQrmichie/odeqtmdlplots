@@ -8,38 +8,45 @@
 #' These plots are intended to be placed in the seasonal variation and critical period section of
 #' temperature TMDLs. The temperature criteria line is drawn based on the
 #' fish use designation for each station.
-#' A yellow box can be included to represent times of impairment.
+#' A box can be included to represent times of impairment.
 #'
 #' @param df Data frame of data to be graphed
 #' @param station_col Name of column containing station ID, name ,or grouping label. This is the value used for facet. Default is "MLocID".
 #' @param date_col Name of the datetime column. Format as character in "yyyy-mm-dd". Defaults is "SampleStartDate".
 #' @param result_col Name of column containing result information. Default is 'Result_Numeric'.
-#' @param temp_criteria_col Name of column containing the numeric non spawning temperature criteria. Defaults is "Temp_Criteria".
-#' @param spawn_start_col Name of column containing the spawning start date. Format as character in "mm-dd". Defaults is "SpawnStart".
-#' @param spawn_end_col Name of column containing the spawning end date. Format as character in "mm-dd". Defaults is "SpawnEnd".
+#' @param criteria_line Logical if the plot should include a criteria line. Default is TRUE.
+#' @param criteria_col Name of column containing the numeric year round non seasonal criteria. Defaults is "Temp_Criteria".
+#' @param season_start_col Name of column containing the seasonal or spawning start date. Format as character in "mm-dd". Defaults is "SpawnStart".
+#' @param season_end_col Name of column containing the seasonal or spawning end date. Format as character in "mm-dd". Defaults is "SpawnEnd".
+#' @param season_crit Numeric value to apply during the seasonal or spawning period. Default is 13. Other values can be supplied and that value will be plotted during the seasonal period. This can be used to plot other seasonal numeric thresholds.
 #' @param critical_plot Logical if the plot should highlight the critical period. The critical period shown on the plot is the same for all data in df. If different periods are desired the data will need to be separated and sent to this function individually.
 #' @param critical_start Start of the critical period. Format as character in "mm-dd" or "guess". Guess rounds the date down by half month periods based on the earliest date temperatures exceed the temperature criteria in any given year. Default is "guess".
 #' @param critical_end End of the critical period. Format as character in "mm-dd" or "guess. Guess rounds the date up by half month periods based on the latest date temperatures exceed the temperature criteria in a given year. Default is "guess".
+#' @param critical_fill Color to use for the critical period rectangle fill. Default is "yellow".
 #' @param facet Logical if the plot should be a facet wrap using the station_col name to facet by. Default is FALSE.
 #' @param facet_cols Number of columns in the facet wrap. Ignored if facet = FALSE. Default is 2.
 #' @param y_axis_max Maximum value for the y-axis. Default is 28.
 #' @param y_axis_int Interval between y-axis labels. Default is 5.
+#' @param y_axis_log Logical if the y-axis should be plotted on a log10 scale. Default is FALSE.
 #' @param y_label Label for the y-axis. Default is '7DADM Temperature (deg-C)'.
+#' @param x_label Label for the x-axis. Default is 'Date'.
+#' @param criteria_label Label for legend of the criteria line drawn on the plot. Default is 'Temperature Criteria'.
 #' @examples
 #'  \dontrun{
 #'
 #'  library(AWQMSdata)
 #'  library(odeqtmdlplots)
+#'  library(dplyr)
 #'
-#'  df.raw <- AWQMS_Data(station = '14034470', char = "temperature, water",
-#'                     stat_base = "7DADM", crit_codes = TRUE)
+#'  df.raw <- AWQMS_Data(MLocID = '14034470', Char_Name = "Temperature, water",
+#'                     Statistical_Base = "7DADM", crit_codes = TRUE)
 #'  df <- df.raw %>%
 #'  left_join(AWQMSdata::Temp_crit, by = "FishCode") %>%
 #'  left_join(AWQMSdata::LU_spawn, by = "SpawnCode") %>%
 #'  mutate(Result_Numeric = if_else(Result_Unit == "deg F",
 #'                                   (Result_Numeric - 32) * 5/9,
 #'                                   Result_Numeric)) %>%
-#'  select(MLocID, StationDes, Temp_Criteria, SpawnStart, SpawnEnd, Result_Numeric)
+#'  select(MLocID, StationDes, SampleStartDate, Temp_Criteria, SpawnStart, SpawnEnd, Result_Numeric)
 #'
 #'  plot_seasonality_box(df = df)
 #'
@@ -47,7 +54,7 @@
 #'
 #'
 #' @return plot of all 7DADM data, with criteria and critical period
-#'  \if{html}{\figure{seasonality.png}{Plot}}
+#'  \if{html}{\figure{seasonality_box.png}{Plot}}
 #'  \if{latex}{\figure{seasonality.png}{options: width=0.5in}}
 #' @importFrom magrittr "%>%"
 #' @export
@@ -58,39 +65,49 @@ plot_seasonality_box <- function(df,
                                  station_col = 'MLocID',
                                  date_col = 'SampleStartDate',
                                  result_col = 'Result_Numeric',
-                                 temp_criteria_col = 'Temp_Criteria',
-                                 spawn_start_col = 'SpawnStart',
-                                 spawn_end_col = 'SpawnEnd',
+                                 criteria_line = TRUE,
+                                 criteria_col = 'Temp_Criteria',
+                                 season_start_col = 'SpawnStart',
+                                 season_end_col = 'SpawnEnd',
+                                 season_crit = 13,
                                  critical_plot = TRUE,
                                  critical_start = "guess",
                                  critical_end = "guess",
+                                 critical_fill = "yellow",
                                  facet = FALSE,
                                  facet_col = 2,
                                  y_axis_max = 28,
                                  y_axis_int = 5,
-                                 y_label = "7DADM Temperature (deg-C)") {
+                                 y_axis_log = FALSE,
+                                 y_label = "7DADM Temperature (deg-C)",
+                                 x_label = "Date",
+                                 criteria_label = "Temperature Criteria") {
 
   # Testing
   # df <- filter(df.p, MLocID %in% bullrun)
   # df <- filter(df.p, MLocID == "PWB_BR_BWMN_BR")
+  # df <- filter(df.p, MLocID == "11102-ORDEQ")
   # station_col = 'MLocID'
   # date_col = 'SampleStartDate'
   # result_col = 'Result_Numeric'
-  # temp_criteria_col = 'Temp_Criteria'
-  # spawn_start_col = 'SpawnStart'
-  # spawn_end_col = 'SpawnEnd'
+  # criteria_line = TRUE
+  # criteria_col = 'Temp_Criteria'
+  # season_start_col = 'SpawnStart'
+  # season_end_col = 'SpawnEnd'
+  # season_crit = 18
   # critical_plot = TRUE
   # critical_start = "guess"
   # critical_end = "guess"
-  # facet = FALSE
-  # facet_col = 2
+  # facet = TRUE
+  # facet_col = 1
   # y_axis_max = 28
   # y_axis_int = 5
   # y_label = "7DADM Temperature (deg-C)"
+  # x_label = "Date"
 
   # Stop Testing
 
-  df1 <-  df[,c(station_col, date_col, result_col, temp_criteria_col, spawn_start_col, spawn_end_col)]
+  df1 <-  df[,c(station_col, date_col, result_col, criteria_col, season_start_col, season_end_col)]
 
   colnames(df1) <- c("MLocID", "SampleStartDate", "Result_Numeric", "Temp_Criteria", "SpawnStart", "SpawnEnd")
 
@@ -115,9 +132,9 @@ plot_seasonality_box <- function(df,
                                        NA_real_),
                   SpawnWinter = case_when(Spawn & (SpawnStartMo > SpawnEndMo) ~ TRUE,
                                           TRUE ~ FALSE),
-                  BBNC = dplyr::case_when(Spawn & SpawnWinter & datetime >= SpawnStart & datetime >= SpawnEnd ~ 13,
-                                          Spawn & SpawnWinter & datetime <= SpawnStart & datetime <= SpawnEnd ~ 13,
-                                          Spawn & datetime >= SpawnStart & datetime <= SpawnEnd ~ 13,
+                  BBNC = dplyr::case_when(Spawn & SpawnWinter & datetime >= SpawnStart & datetime >= SpawnEnd ~ season_crit,
+                                          Spawn & SpawnWinter & datetime <= SpawnStart & datetime <= SpawnEnd ~ season_crit,
+                                          Spawn & datetime >= SpawnStart & datetime <= SpawnEnd ~ season_crit,
                                           TRUE ~ Temp_Criteria),
                   date_boxplot = lubridate::ymd(paste0("2020-", Month, "-", day_boxplot)),
                   jday = lubridate::ymd(paste0("2020-", Month, "-", Day)),
@@ -175,16 +192,16 @@ plot_seasonality_box <- function(df,
                                        NA_real_),
                   SpawnWinter = case_when(Spawn & (SpawnStartMo > SpawnEndMo) ~ TRUE,
                                           TRUE ~ FALSE),
-                  BBNC = dplyr::case_when(Spawn & SpawnWinter & datetime >= SpawnStart & datetime >= SpawnEnd ~ 13,
-                                          Spawn & SpawnWinter & datetime <= SpawnStart & datetime <= SpawnEnd ~ 13,
-                                          Spawn & datetime >= SpawnStart & datetime <= SpawnEnd ~ 13,
+                  BBNC = dplyr::case_when(Spawn & SpawnWinter & datetime >= SpawnStart & datetime >= SpawnEnd ~ season_crit,
+                                          Spawn & SpawnWinter & datetime <= SpawnStart & datetime <= SpawnEnd ~ season_crit,
+                                          Spawn & datetime >= SpawnStart & datetime <= SpawnEnd ~ season_crit,
                                           TRUE ~ Temp_Criteria),
-                  legend = "Temperature Criteria",
+                  legend := criteria_label,
                   jday = datetime) %>%
     dplyr::select(MLocID, jday, Year, Month, BBNC, legend)
 
 
-  p1 <- ggplot()
+  p1 <- ggplot2::ggplot()
 
   if (critical_plot) {
 
@@ -193,9 +210,10 @@ plot_seasonality_box <- function(df,
                         xmin = lubridate::ymd(paste0("2020-", critical_start)),
                         xmax = lubridate::ymd(paste0("2020-", critical_end)),
                         ymin = 0,
-                        ymax = y_axis_max, alpha = 0.3, fill = "yellow")
+                        ymax = y_axis_max, alpha = 0.3, fill = critical_fill)
   }
 
+  # boxplot
   p1 <- p1 +
     ggplot2::geom_boxplot(data = df2,
                           ggplot2::aes(x = date_boxplot,
@@ -203,29 +221,50 @@ plot_seasonality_box <- function(df,
                                        linewidth = legend,
                                        group = interaction(legend, date_boxplot)),
                           color = "grey47") +
-    ggplot2::geom_line(data = df.bbnc,
-                       ggplot2::aes(x = jday,
-                                    y = BBNC,
-                                    color = legend,
-                                    group = interaction(MLocID, legend)),
-                       linetype = "dashed",
-                       linewidth = 0.5) +
-    ggplot2::scale_linewidth_manual(values = c("Results" = 0.5)) +
-    ggplot2::scale_color_manual(values = c("Temperature Criteria" = "black")) +
+    ggplot2::scale_linewidth_manual(values = c("Results" = 0.5))
+
+  if (criteria_line) {
+
+    # criteria line
+    p1 <- p1 +
+      ggplot2::geom_line(data = df.bbnc,
+                         ggplot2::aes(x = jday,
+                                      y = BBNC,
+                                      color = legend,
+                                      group = interaction(MLocID, legend)),
+                         linetype = "dashed",
+                         linewidth = 0.5) +
+      ggplot2::scale_color_manual(values = setNames(c("black"), c(criteria_label)))
+
+  }
+
+  # formatting and axis
+  p1 <- p1 +
     ggplot2::theme(legend.position = "bottom",
                    legend.title = ggplot2::element_blank(),
                    legend.key = ggplot2::element_blank(),
                    panel.background = ggplot2::element_rect(fill = "white", colour = "black"),
                    strip.background = ggplot2::element_rect(fill = "white", colour = "black"),
                    panel.grid.major = ggplot2::element_line(colour = "lightgrey"),
-                   text = element_text(size = 10, family = "sans")) +
-    ggplot2::scale_x_date(name = "Date",
+                   text = ggplot2::element_text(size = 10, family = "sans")) +
+    ggplot2::scale_x_date(name = x_label,
                           limits = as.Date(c("2020-01-01", "2020-12-31")),
                           date_breaks = "1 month",
-                          date_labels = "%b") +
-    ggplot2::scale_y_continuous(name = y_label,
-                                limits = c(0, y_axis_max),
-                                breaks = y_axis_breaks)
+                          date_labels = "%b")
+
+  if (y_axis_log) {
+    p1 <- p1 +
+      ggplot2::scale_y_continuous(name = y_label,
+                                  limits = c(1, y_axis_max),
+                                  trans = scales::log_trans(),
+                                  labels = scales::label_comma())
+  } else {
+    p1 <- p1 +
+      ggplot2::scale_y_continuous(name = y_label,
+                                  limits = c(0, y_axis_max),
+                                  breaks = y_axis_breaks,
+                                  labels = scales::label_comma())
+  }
 
   if (facet) {
     p1 <- p1 +

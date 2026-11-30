@@ -9,17 +9,23 @@ plot_seasonality_box(
   station_col = "MLocID",
   date_col = "SampleStartDate",
   result_col = "Result_Numeric",
-  temp_criteria_col = "Temp_Criteria",
-  spawn_start_col = "SpawnStart",
-  spawn_end_col = "SpawnEnd",
+  criteria_line = TRUE,
+  criteria_col = "Temp_Criteria",
+  season_start_col = "SpawnStart",
+  season_end_col = "SpawnEnd",
+  season_crit = 13,
   critical_plot = TRUE,
   critical_start = "guess",
   critical_end = "guess",
+  critical_fill = "yellow",
   facet = FALSE,
   facet_col = 2,
   y_axis_max = 28,
   y_axis_int = 5,
-  y_label = "7DADM Temperature (deg-C)"
+  y_axis_log = FALSE,
+  y_label = "7DADM Temperature (deg-C)",
+  x_label = "Date",
+  criteria_label = "Temperature Criteria"
 )
 }
 \arguments{
@@ -31,11 +37,15 @@ plot_seasonality_box(
 
 \item{result_col}{Name of column containing result information. Default is 'Result_Numeric'.}
 
-\item{temp_criteria_col}{Name of column containing the numeric non spawning temperature criteria. Defaults is "Temp_Criteria".}
+\item{criteria_line}{Logical if the plot should include a criteria line. Default is TRUE.}
 
-\item{spawn_start_col}{Name of column containing the spawning start date. Format as character in "mm-dd". Defaults is "SpawnStart".}
+\item{criteria_col}{Name of column containing the numeric year round non seasonal criteria. Defaults is "Temp_Criteria".}
 
-\item{spawn_end_col}{Name of column containing the spawning end date. Format as character in "mm-dd". Defaults is "SpawnEnd".}
+\item{season_start_col}{Name of column containing the seasonal or spawning start date. Format as character in "mm-dd". Defaults is "SpawnStart".}
+
+\item{season_end_col}{Name of column containing the seasonal or spawning end date. Format as character in "mm-dd". Defaults is "SpawnEnd".}
+
+\item{season_crit}{Numeric value to apply during the seasonal or spawning period. Default is 13. Other values can be supplied and that value will be plotted during the seasonal period. This can be used to plot other seasonal numeric thresholds.}
 
 \item{critical_plot}{Logical if the plot should highlight the critical period. The critical period shown on the plot is the same for all data in df. If different periods are desired the data will need to be separated and sent to this function individually.}
 
@@ -43,19 +53,27 @@ plot_seasonality_box(
 
 \item{critical_end}{End of the critical period. Format as character in "mm-dd" or "guess. Guess rounds the date up by half month periods based on the latest date temperatures exceed the temperature criteria in a given year. Default is "guess".}
 
+\item{critical_fill}{Color to use for the critical period rectangle fill. Default is "yellow".}
+
 \item{facet}{Logical if the plot should be a facet wrap using the station_col name to facet by. Default is FALSE.}
 
 \item{y_axis_max}{Maximum value for the y-axis. Default is 28.}
 
 \item{y_axis_int}{Interval between y-axis labels. Default is 5.}
 
+\item{y_axis_log}{Logical if the y-axis should be plotted on a log10 scale. Default is FALSE.}
+
 \item{y_label}{Label for the y-axis. Default is '7DADM Temperature (deg-C)'.}
+
+\item{x_label}{Label for the x-axis. Default is 'Date'.}
+
+\item{criteria_label}{Label for legend of the criteria line drawn on the plot. Default is 'Temperature Criteria'.}
 
 \item{facet_cols}{Number of columns in the facet wrap. Ignored if facet = FALSE. Default is 2.}
 }
 \value{
 plot of all 7DADM data, with criteria and critical period
- \if{html}{\figure{seasonality.png}{Plot}}
+ \if{html}{\figure{seasonality_box.png}{Plot}}
  \if{latex}{\figure{seasonality.png}{options: width=0.5in}}
 }
 \description{
@@ -67,23 +85,24 @@ through the end of the month.
 These plots are intended to be placed in the seasonal variation and critical period section of
 temperature TMDLs. The temperature criteria line is drawn based on the
 fish use designation for each station.
-A yellow box can be included to represent times of impairment.
+A box can be included to represent times of impairment.
 }
 \examples{
  \dontrun{
 
  library(AWQMSdata)
  library(odeqtmdlplots)
+ library(dplyr)
 
- df.raw <- AWQMS_Data(station = '14034470', char = "temperature, water",
-                    stat_base = "7DADM", crit_codes = TRUE)
+ df.raw <- AWQMS_Data(MLocID = '14034470', Char_Name = "Temperature, water",
+                    Statistical_Base = "7DADM", crit_codes = TRUE)
  df <- df.raw \%>\%
  left_join(AWQMSdata::Temp_crit, by = "FishCode") \%>\%
  left_join(AWQMSdata::LU_spawn, by = "SpawnCode") \%>\%
  mutate(Result_Numeric = if_else(Result_Unit == "deg F",
                                   (Result_Numeric - 32) * 5/9,
                                   Result_Numeric)) \%>\%
- select(MLocID, StationDes, Temp_Criteria, SpawnStart, SpawnEnd, Result_Numeric)
+ select(MLocID, StationDes, SampleStartDate, Temp_Criteria, SpawnStart, SpawnEnd, Result_Numeric)
 
  plot_seasonality_box(df = df)
 
