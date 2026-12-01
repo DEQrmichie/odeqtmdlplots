@@ -1,7 +1,7 @@
 Package: odeqtmdlplots
 Type: Package
 Title: Functions to support plots and summaries used for Oregon DEQ's TMDLs
-Version: 0.1.0
+Version: 0.2.0
 Authors@R: 
     c(person(given = "Ryan",
            family = "Michie",
@@ -12,7 +12,7 @@ Authors@R:
            role = c("aut"),
            email = "Travis.Pritchard@odeq.oregon.gov"))
 Description: Common functions used to make plots and tables when putting together TMDLs. 
-    Right now the functions are focuded on temperature
+    Right now the functions are focused on temperature
 License: MIT + file LICENSE
 Encoding: UTF-8
 LazyData: true
@@ -20,4 +20,4 @@ Imports: odbc, DBI, glue,
          magrittr, AWQMSdata, 
          dplyr, lubridate, ggplot2,
          tidyr, cowplot
-RoxygenNote: 7.2.1
+Config/roxygen2/version: 8.0.0
